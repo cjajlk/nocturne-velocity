@@ -432,7 +432,7 @@ function showModuleInfo(moduleId) {
                 `Dégâts : ${module.damage}`,
                 "",
                 "Rôle : Salve énergétique",
-                "Projectile puissant en rafale"
+                "Trois tirs en éventail · dégâts répartis"
             ]
         }
     };
@@ -485,7 +485,7 @@ function renderShop() {
         if (module.id === 'impact') badge = { label: 'BURST', className: 'burst' };
         if (module.id === 'resonance') description = `Rôle : Contrôle • Perce + ralentit (${module.cooldown}ms)`;
         if (module.id === 'resonance') badge = { label: 'CTRL', className: 'ctrl' };
-        if (module.id === 'lazer') description = `Rôle : Rayon • Cadence très rapide (${module.cooldown}ms)`;
+        if (module.id === 'lazer') description = `Rôle : Rayon continu • Énergie et charge`;
         if (module.id === 'lazer') badge = { label: 'RAYON', className: 'poly' };
         if (module.id === 'nova') description = `Rôle : Nova • Tir énergique x${module.damage} (${module.cooldown}ms)`;
         if (module.id === 'nova') badge = { label: 'NOVA', className: 'burst' };

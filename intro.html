@@ -298,20 +298,25 @@ function initAudio() {
 
 function playLaunchSound() {
     if (!audioCtx) return;
+    let settings={};
+    try { settings=JSON.parse(localStorage.getItem("nv_options_audio") || "{}") || {}; } catch {}
+    const pct=(value, fallback)=>Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : fallback;
+    const volume=settings.muteAll ? 0 : pct(settings.masterVolume,100)*pct(settings.sfxVolume,85)/10000;
+    if(volume<=0) return;
 
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
 
     osc.type = "square";
     osc.frequency.value = 120;
-    gain.gain.value = 0.25;
+    gain.gain.value = 0.25 * volume;
 
     osc.connect(gain);
     gain.connect(audioCtx.destination);
 
     osc.start();
     osc.frequency.exponentialRampToValueAtTime(900, audioCtx.currentTime + 2);
-    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 2.5);
+    gain.gain.exponentialRampToValueAtTime(Math.min(0.0001, 0.025 * volume), audioCtx.currentTime + 2.5);
     osc.stop(audioCtx.currentTime + 2.5);
 }
 

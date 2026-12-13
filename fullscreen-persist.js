@@ -9,6 +9,8 @@
     }
   }
 
+  let fulfilled = false, requesting = false;
+
   function fullscreenWanted() {
     const raw = localStorage.getItem(UI_OPTIONS_KEY);
     const parsed = raw ? safeParse(raw) : null;
@@ -20,19 +22,22 @@
   }
 
   async function requestFullscreenIfNeeded() {
-    if (!fullscreenWanted()) return;
-    if (isFullscreenActive()) return;
+    if (!fullscreenWanted() || fulfilled || requesting) return;
+    if (isFullscreenActive()) {fulfilled = true; return;}
     if (!document.documentElement.requestFullscreen) return;
 
     try {
+      requesting = true;
       await document.documentElement.requestFullscreen();
+      fulfilled = true;
     } catch {
-      // Ignore: browser requires user gesture or denies request.
-    }
+      // Some browsers require a gesture for this page.
+    } finally { requesting = false; }
   }
 
   function bindReentryOnUserGesture() {
-    const tryReenter = () => {
+    const tryReenter = (event) => {
+      if(event.target?.closest?.("#ui-fullscreen")) return;
       requestFullscreenIfNeeded();
     };
 
@@ -41,6 +46,6 @@
     document.addEventListener("keydown", tryReenter);
   }
 
-  requestFullscreenIfNeeded();
+  document.addEventListener("fullscreenchange",()=>{if(isFullscreenActive()) fulfilled=true;});
   bindReentryOnUserGesture();
 })();

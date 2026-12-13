@@ -9,17 +9,13 @@
   const DEFAULTS = {
     audio: {
       masterVolume: 100,
-      musicVolume: 30,
       sfxVolume: 85,
       muteAll: false,
-      spatialAudio: true
     },
     graphics: {
       brightness: 100,
       contrast: 100,
-      particles: true,
       screenShake: true,
-      fpsLimit: 60
     },
     gameplay: {
       aimAssist: 20,
@@ -31,7 +27,6 @@
       hudScale: 100,
       textScale: 100,
       damageNumbers: true,
-      colorBlindMode: false,
       fullscreen: false
     }
   };
@@ -103,14 +98,14 @@
     const current = Number(optionsState[groupName][key]);
     input.value = Number.isFinite(current) ? String(current) : String(DEFAULTS[groupName][key]);
 
-    const updateValue = () => {
+    const updateValue = (persist = true) => {
       const numeric = Number(input.value);
       optionsState[groupName][key] = numeric;
       valueEl.textContent = format ? format(numeric) : String(numeric);
-      saveGroup(groupName);
+      if(persist) saveGroup(groupName);
     };
 
-    updateValue();
+    updateValue(false);
     input.addEventListener("input", updateValue);
     input.addEventListener("change", updateValue);
   }
@@ -119,16 +114,14 @@
     const button = document.getElementById(buttonId);
     if (!button) return;
 
-    const sync = () => {
-      renderToggle(button, Boolean(optionsState[groupName][key]));
-      saveGroup(groupName);
-    };
+    const sync = () => renderToggle(button, Boolean(optionsState[groupName][key]));
 
     sync();
 
     button.addEventListener("click", () => {
       optionsState[groupName][key] = !Boolean(optionsState[groupName][key]);
       sync();
+      saveGroup(groupName);
     });
   }
 
@@ -158,9 +151,7 @@
     const fullscreenSupported = Boolean(document.documentElement.requestFullscreen);
 
     const sync = (enabled) => {
-      optionsState[groupName][key] = Boolean(enabled);
       renderToggle(button, Boolean(enabled));
-      saveGroup(groupName);
     };
 
     if (!fullscreenSupported) {
@@ -174,9 +165,14 @@
     sync(isFullscreenEnabled());
 
     button.addEventListener("click", async () => {
-      const targetState = !Boolean(optionsState[groupName][key]);
+      const targetState = !isFullscreenEnabled();
       const ok = await setFullscreenEnabled(targetState);
-      sync(ok ? targetState : isFullscreenEnabled());
+      const actual = isFullscreenEnabled();
+      if(ok && actual===targetState){
+        optionsState[groupName][key]=actual;
+        saveGroup(groupName);
+      }
+      sync(actual);
     });
 
     document.addEventListener("fullscreenchange", () => {
@@ -186,15 +182,11 @@
 
   function bindAllControls() {
     bindSlider("audio", "masterVolume", "audio-masterVolume", "audio-masterVolume-value", (v) => `${v}%`);
-    bindSlider("audio", "musicVolume", "audio-musicVolume", "audio-musicVolume-value", (v) => `${v}%`);
     bindSlider("audio", "sfxVolume", "audio-sfxVolume", "audio-sfxVolume-value", (v) => `${v}%`);
     bindToggle("audio", "muteAll", "audio-muteAll");
-    bindToggle("audio", "spatialAudio", "audio-spatialAudio");
 
     bindSlider("graphics", "brightness", "graphics-brightness", "graphics-brightness-value", (v) => `${v}%`);
     bindSlider("graphics", "contrast", "graphics-contrast", "graphics-contrast-value", (v) => `${v}%`);
-    bindSlider("graphics", "fpsLimit", "graphics-fpsLimit", "graphics-fpsLimit-value", (v) => `${v}`);
-    bindToggle("graphics", "particles", "graphics-particles");
     bindToggle("graphics", "screenShake", "graphics-screenShake");
 
     bindSlider("gameplay", "aimAssist", "gameplay-aimAssist", "gameplay-aimAssist-value", (v) => `${v}%`);
@@ -205,7 +197,6 @@
     bindSlider("ui", "hudScale", "ui-hudScale", "ui-hudScale-value", (v) => `${v}%`);
     bindSlider("ui", "textScale", "ui-textScale", "ui-textScale-value", (v) => `${v}%`);
     bindToggle("ui", "damageNumbers", "ui-damageNumbers");
-    bindToggle("ui", "colorBlindMode", "ui-colorBlindMode");
     bindFullscreenToggle("ui", "fullscreen", "ui-fullscreen");
   }
 

@@ -364,13 +364,6 @@ canvas{
                         </div>
                     </div>
                     <div class="item control-item">
-                        <span>Volume musique</span>
-                        <div class="control-wrap">
-                            <input id="audio-musicVolume" class="slider" type="range" min="0" max="100" step="1">
-                            <strong id="audio-musicVolume-value">30%</strong>
-                        </div>
-                    </div>
-                    <div class="item control-item">
                         <span>Volume effets</span>
                         <div class="control-wrap">
                             <input id="audio-sfxVolume" class="slider" type="range" min="0" max="100" step="1">
@@ -380,10 +373,6 @@ canvas{
                     <div class="item control-item">
                         <span>Mute total</span>
                         <button id="audio-muteAll" class="toggle" type="button" aria-pressed="false">OFF</button>
-                    </div>
-                    <div class="item control-item">
-                        <span>Audio spatial</span>
-                        <button id="audio-spatialAudio" class="toggle" type="button" aria-pressed="false">ON</button>
                     </div>
                 </div>
             </section>
@@ -405,19 +394,8 @@ canvas{
                         </div>
                     </div>
                     <div class="item control-item">
-                        <span>Particules</span>
-                        <button id="graphics-particles" class="toggle" type="button" aria-pressed="true">ON</button>
-                    </div>
-                    <div class="item control-item">
                         <span>Secousses écran</span>
                         <button id="graphics-screenShake" class="toggle" type="button" aria-pressed="true">ON</button>
-                    </div>
-                    <div class="item control-item">
-                        <span>Limite FPS</span>
-                        <div class="control-wrap">
-                            <input id="graphics-fpsLimit" class="slider" type="range" min="30" max="120" step="10">
-                            <strong id="graphics-fpsLimit-value">60</strong>
-                        </div>
                     </div>
                 </div>
             </section>
@@ -470,10 +448,6 @@ canvas{
                         <button id="ui-damageNumbers" class="toggle" type="button" aria-pressed="true">ON</button>
                     </div>
                     <div class="item control-item">
-                        <span>Mode daltonien</span>
-                        <button id="ui-colorBlindMode" class="toggle" type="button" aria-pressed="false">OFF</button>
-                    </div>
-                    <div class="item control-item">
                         <span>Plein écran</span>
                         <button id="ui-fullscreen" class="toggle" type="button" aria-pressed="false">OFF</button>
                     </div>
@@ -486,10 +460,10 @@ canvas{
 
 <div data-game-footer></div>
 
-<script src="options.js"></script>
+<script src="options.js?v=stabilite-20261213b"></script>
 <script src="menu.js"></script>
 <script src="footer.js"></script>
-<script src="fullscreen-persist.js"></script>
+<script src="fullscreen-persist.js?v=stabilite-20261213b"></script>
 
 <script>
 /* Navigation */

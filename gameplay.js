@@ -313,7 +313,6 @@ function loadOptionsGroup(storageKey, defaults) {
 
 const gameplayAudioOptions = loadOptionsGroup("nv_options_audio", {
     masterVolume: 100,
-    musicVolume: 30,
     sfxVolume: 85,
     muteAll: false
 });
@@ -338,11 +337,10 @@ const gameplayUIOptions = loadOptionsGroup("nv_options_ui", {
     damageNumbers: true
 });
 
-const baseMasterVolume = Math.max(0, Math.min(100, Number(gameplayAudioOptions.masterVolume) || 100));
-const baseMusicVolume = Math.max(0, Math.min(100, Number(gameplayAudioOptions.musicVolume) || 30));
-const baseSfxVolume = Math.max(0, Math.min(100, Number(gameplayAudioOptions.sfxVolume) || 85));
+const percentOr = (value, fallback) => Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : fallback;
+const baseMasterVolume = percentOr(gameplayAudioOptions.masterVolume,100);
+const baseSfxVolume = percentOr(gameplayAudioOptions.sfxVolume,85);
 const isMuted = Boolean(gameplayAudioOptions.muteAll);
-const musicVolumeMultiplier = isMuted ? 0 : (baseMasterVolume / 100) * (baseMusicVolume / 100);
 const sfxVolumeMultiplier = isMuted ? 0 : (baseMasterVolume / 100) * (baseSfxVolume / 100);
 
 const combatSpeedSetting = Math.max(80, Math.min(120, Number(gameplayControlOptions.combatSpeed) || 100));
@@ -362,14 +360,6 @@ let flashFilterBoostActive = false;
 
 function getHUDFont(sizePx) {
     return `bold ${Math.round(sizePx * textScaleValue)}px Arial`;
-}
-
-function applyMusicVolumeHooks() {
-    const musicElements = document.querySelectorAll("audio[data-role='music']");
-    musicElements.forEach((audioEl) => {
-        if (!(audioEl instanceof HTMLAudioElement)) return;
-        audioEl.volume = Math.max(0, Math.min(1, musicVolumeMultiplier));
-    });
 }
 
 function isGarageComplete(profileState) {
@@ -547,12 +537,8 @@ window.addEventListener('pageshow', resetActivityFrame);
 window.addEventListener('resize', resetActivityFrame);
 window.addEventListener('orientationchange', resetActivityFrame);
 let impacts = [];
-const boost = {
-    active: false,
-    t: 0,
-    duration: 35,   // frames (~0.6s)
-    startY: 0
-};
+const waveTransition = {remaining:0, duration:.65};
+
 let levelFlash = 0;
 let comboCount = 0;
 let comboPeak = 0;
@@ -747,13 +733,24 @@ function triggerLevelFlash(){
     levelFlash = 30;
 }
 
-function triggerHyperBoost(){
-    boost.active = true;
-    boost.t = 0;
-    boost.startY = player.y;
+function beginWaveTransition(){
+    waveTransition.remaining=waveTransition.duration;
+    // Un passage de vague ne doit ni déplacer le joueur ni conserver les dangers précédents.
+    state.enemyBullets.length=0;
+    state.enemies.length=0;
+    state.bossActive=false;
+}
+function advanceWaveTransition(dt, timestamp){
+    if(waveTransition.remaining<=0) return;
+    waveTransition.remaining=Math.max(0,waveTransition.remaining-dt);
+    if(waveTransition.remaining>0) return;
+    state.lastEnemySpawn=timestamp-enemySpawnRate;
+    if(ui.level%5===0){
+        createEnemy("boss", canvas.width/2,-150);
+        state.bossActive=true;
+    }
 }
 
-// ...existing code...
 function getShipSize(){
     const base = Math.min(canvas.width, canvas.height);
     const mobileScale = isMobileDevice
@@ -1157,18 +1154,17 @@ function initStars(count = 120){
 
 initStars();
 
-function updateStars(){
+function updateStars(dt){
     const velocityBoost = Math.min(ui.level * 0.4, 8);
-    const warp = boost.active ? 10 : 0;
-
-    state.stars.forEach(star=>{
-        star.y += star.speed + velocityBoost + warp;
-
+    const warp = 8 * waveTransition.remaining / waveTransition.duration;
+    for(const star of state.stars){
+        star.y += (star.speed + velocityBoost + warp) * dt * 60;
         if(star.y > canvas.height){
-            star.y = -5;
+            // Preserve the overflow to keep average speed independent of draw rate.
+            star.y = -5 + ((star.y - canvas.height) % (canvas.height + 5));
             star.x = Math.random() * canvas.width;
         }
-    });
+    }
 }
 
 function drawStars(){
@@ -1275,20 +1271,18 @@ function setTargetFromClient(clientX, clientY, useMobileOffset = false) {
         mouseTarget.y = Math.max(0, Math.min(canvas.height, clientY - rect.top - offsetY));
 }
 
-function updateTouchTarget(touchEvent) {
-    const touchList = touchEvent.touches || touchEvent.changedTouches;
-    if (!touchList || touchList.length === 0) return;
-
-    let touch = null;
-    if (activeTouchId !== null) {
-        touch = Array.from(touchList).find((entry) => entry.identifier === activeTouchId) || null;
-    }
-    if (!touch) {
-        touch = touchList[0];
-    }
-    if (!touch) return;
-    setTargetFromClient(touch.clientX, touch.clientY, true);
+function updateTouchTarget(event){
+    const finger=Array.from(event.touches||[]).find(t=>t.identifier===activeTouchId);
+    if(finger) setTargetFromClient(finger.clientX,finger.clientY,true);
 }
+function releaseFlightInputs(){
+    activeTouchId=null;
+    mouseTarget.x=mouseTarget.y=null;
+    for(const key of Object.keys(state.keys)) state.keys[key]=false;
+    stopFire();
+}
+window.addEventListener("blur",releaseFlightInputs);
+document.addEventListener("visibilitychange",()=>{if(document.hidden) releaseFlightInputs();});
 
 function startFire(){
   isFiring = true;
@@ -1317,46 +1311,25 @@ window.addEventListener("mouseup", () => {
 });
 
 // Mobile : tir auto au toucher du canvas si autoTouch
-canvas.addEventListener("touchstart", (e) => {
+canvas.addEventListener("touchstart",e=>{
     e.preventDefault();
-    const firstTouch = e.changedTouches && e.changedTouches[0];
-    if (firstTouch) {
-        activeTouchId = firstTouch.identifier;
-    }
+    if(activeTouchId!==null || !e.changedTouches?.[0]) return;
+    activeTouchId=e.changedTouches[0].identifier;
     updateTouchTarget(e);
-    if(fireMode === "autoTouch") startFire();
-}, { passive: false });
-
-window.addEventListener("touchmove", (e) => {
-    if (activeTouchId === null) return;
+    if(fireMode==="autoTouch") startFire();
+},{passive:false});
+window.addEventListener("touchmove",e=>{
+    if(activeTouchId===null || !Array.from(e.changedTouches||[]).some(t=>t.identifier===activeTouchId)) return;
     e.preventDefault();
     updateTouchTarget(e);
-}, { passive: false });
-
-window.addEventListener("touchend", (e) => {
-    if (activeTouchId === null) return;
+},{passive:false});
+for(const event of ["touchend","touchcancel"]) window.addEventListener(event,e=>{
+    if(activeTouchId===null || !Array.from(e.changedTouches||[]).some(t=>t.identifier===activeTouchId)) return;
     e.preventDefault();
-    const remainingTouches = e.touches || [];
-    if (remainingTouches.length > 0) {
-        activeTouchId = remainingTouches[0].identifier;
-        updateTouchTarget(e);
-        return;
-    }
-
-    activeTouchId = null;
-    mouseTarget.x = null;
-    mouseTarget.y = null;
-    if (fireMode === "autoTouch") stopFire();
-}, { passive: false });
-
-window.addEventListener("touchcancel", (e) => {
-    if (activeTouchId === null) return;
-    e.preventDefault();
-    activeTouchId = null;
-    mouseTarget.x = null;
-    mouseTarget.y = null;
-    if(fireMode === "autoTouch") stopFire();
-}, { passive: false });
+    activeTouchId=null;
+    mouseTarget.x=mouseTarget.y=null;
+    if(fireMode==="autoTouch") stopFire();
+},{passive:false});
 
 if (window.PointerEvent && !("ontouchstart" in window)) {
     canvas.addEventListener("pointerdown", (e) => {
@@ -1405,31 +1378,6 @@ if(shootBtn){
 // UPDATE PLAYER
 // ============================
 function updatePlayer(){
-    if(boost.active){
-        // Active l'invincibilité pendant le boost
-        player.invincible = true;
-        player.invincibleTimer = boost.duration - boost.t;
-        boost.t++;
-        const p = boost.t / boost.duration;
-        const ease = 1 - Math.pow(1 - p, 3);
-        const targetY = canvas.height * 0.22;
-        player.y = boost.startY + (targetY - boost.startY) * ease;
-        player.x += (canvas.width/2 - player.x) * 0.08;
-        if(boost.t >= boost.duration){
-            boost.active = false;
-            resetPlayerPosition();
-            player.invincible = false;
-            player.invincibleTimer = 0;
-        }
-        return;
-    }
-    // Timer d'invincibilité
-    if(player.invincibleTimer > 0){
-        player.invincibleTimer--;
-        if(player.invincibleTimer <= 0){
-            player.invincible = false;
-        }
-    }
 
     // Contrôle clavier
     if(state.keys["ArrowLeft"])  player.x -= config.playerSpeed;
@@ -1542,18 +1490,18 @@ function shoot(timestamp){
     }
     const bulletSpeed = activeModuleId === "flux" || activeModuleId === "lazer" ? 15 : 10;
     const assistVX = getAimAssistVelocity(bulletSpeed);
-    state.bullets.push({
-        x: player.x,
-        y: player.y,
-        width: (activeModuleId === "impact" || activeModuleId === "nova") ? 12 : 4,
-        height: 22,
-        speed: bulletSpeed,
-        vx: assistVX,
-        vy: -bulletSpeed,
-        damage: moduleData ? moduleData.damage : 1,
-        type: activeModuleId || "normal"
-    });
-    runMetrics.shotsFired += 1;
+    const nova=activeModuleId==="nova";
+    for(const spread of (nova?[-.21,0,.21]:[0])){
+        state.bullets.push({
+            x:player.x, y:player.y,
+            width:activeModuleId==="impact"?12:nova?7:4, height:22,
+            speed:bulletSpeed, vx:assistVX+Math.sin(spread)*bulletSpeed, vy:-Math.cos(spread)*bulletSpeed,
+            damage:(moduleData?moduleData.damage:1)/(nova?3:1),
+            type:activeModuleId||"normal", split:nova?3:1
+        });
+    }
+
+    runMetrics.shotsFired += nova ? 3 : 1;
 
     playShootSound();
 }
@@ -1751,6 +1699,7 @@ function spawnFormation(type, count, enemyType = "normal") {
 }
 
 function spawnEnemy(timestamp){
+    if(waveTransition.remaining>0) return;
     if(timestamp - state.lastEnemySpawn < enemySpawnRate) return;
 
   // tant que le joueur n'a pas fait ses kills de vague, on continue
@@ -2054,7 +2003,7 @@ function updateEnemies(deltaTime){
 
 function isWaveCleared(){
   const bossAlive = state.enemies.some(e => e.type === "boss");
-  return (state.killsThisWave >= state.killsTarget) && !bossAlive;
+  return waveTransition.remaining<=0 && !ui.gameOver && state.killsThisWave>=state.killsTarget && !bossAlive;
 }
 
 function startNextWave(){
@@ -2065,13 +2014,7 @@ function startNextWave(){
     state.killsTarget = getKillsTargetForLevel(ui.level);
 
   triggerLevelFlash();
-  triggerHyperBoost();
-
-  // boss toutes les 5 vagues
-  if(ui.level % 5 === 0 && !state.bossActive){
-    createEnemy("boss", canvas.width / 2, -150);
-    state.bossActive = true;
-  }
+  beginWaveTransition();
 }
 
 function updateEnemyBullets(){
@@ -2136,6 +2079,7 @@ function circleRectCollide(cx, cy, r, rx, ry, rw, rh){
 }
 
 function handleCollisions(){
+    if(waveTransition.remaining>0) return;
     const betaReduction = getBetaDamageReduction();
 
     // Enemy bullets -> player
@@ -2233,6 +2177,11 @@ function handleCollisions(){
     const hitR = (enemy.size || 45) * 0.4;
 
     if(dist < hitR + bulletR){
+      if(bullet.type==="resonance"){
+          bullet.pierced ??= new WeakSet();
+          if(bullet.pierced.has(enemy)) continue;
+          bullet.pierced.add(enemy);
+      }
       enemy.hitTimer = 6;
       enemy.hitShake = 2;
             impacts.push({
@@ -2242,10 +2191,11 @@ function handleCollisions(){
                 alpha: 1
             });
             const baseDamage = bullet.damage ?? 1;
-            const damage = bullet.type === "drone" ? baseDamage : baseDamage + dronePower;
+            const damage = bullet.type === "drone" ? baseDamage : baseDamage + dronePower / (bullet.split || 1);
             enemy.hp -= damage;
             spawnDamageText(enemy.x, enemy.y - (enemy.size || 45) * 0.28, damage);
-            if (bullet.type !== "drone") {
+            if (bullet.type !== "drone" && !bullet.countedHit) {
+                bullet.countedHit = true;
                 runMetrics.shotsHit += 1;
             }
 
@@ -2507,8 +2457,8 @@ function resetGame(){
   tension = 0;
   levelFlash = 0;
 
-  boost.active = false;
-  boost.t = 0;
+  waveTransition.remaining=0;
+  damageCooldown=0;
 
   state.enemies = [];
   state.bullets = [];
@@ -3239,7 +3189,7 @@ function gameLoop(timestamp){
         return requestAnimationFrame(gameLoop);
     }
 
-    if (document.hidden) {
+    if (document.hidden || (isMobileDevice && window.innerWidth>window.innerHeight)) {
         lastFrameTime = timestamp;
         return requestAnimationFrame(gameLoop);
     }
@@ -3283,7 +3233,7 @@ function gameLoop(timestamp){
     drawMeteors();
 
     // 3. Étoiles (avant-plan)
-    updateStars();
+    updateStars(deltaTime);
     drawStars();
 
     // Flash niveau
@@ -3309,6 +3259,7 @@ function gameLoop(timestamp){
 
     // Updates
     updatePlayer();
+    advanceWaveTransition(deltaTime,timestamp);
     updateDrones(timestamp);
     updateDifficulty(gameplayDeltaTime);
     updateEnergy(gameplayDeltaTime);
@@ -3392,7 +3343,7 @@ function gameLoop(timestamp){
 
 // --- Gestion orientation responsive ---
 function checkOrientation(){
-    const block = document.getElementById("orientationBlock");
+    const block = document.getElementById("orientationLock");
     if(!block) return;
 
     if(!isMobileDevice){
@@ -3402,12 +3353,12 @@ function checkOrientation(){
 
     const isLandscape = window.innerWidth > window.innerHeight;
     block.style.display = isLandscape ? "flex" : "none";
+    if(isLandscape) releaseFlightInputs();
 }
 
 window.addEventListener("resize", checkOrientation);
 window.addEventListener("orientationchange", checkOrientation);
 window.addEventListener("load", () => {
-    applyMusicVolumeHooks();
     applyHUDScale();
     applyCanvasVisualFilter();
     checkOrientation();
@@ -3419,9 +3370,8 @@ window.addEventListener("load", () => {
 
 resetGame();
 
-shipImg.onload = () => {
-    requestAnimationFrame(gameLoop);
-};
+if(shipImg.complete && shipImg.naturalWidth) requestAnimationFrame(gameLoop);
+else shipImg.addEventListener("load",()=>requestAnimationFrame(gameLoop),{once:true});
 
 // =====================
 // AUDIO SYSTEM

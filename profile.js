@@ -24,17 +24,8 @@ const playerStatsDefaults = {
   totalPlayTime: 0
 };
 
-const cjAccountDefaults = {
-  gameId: "nocturne-velocity",
-  balance: 0,
-  pendingPlayTime: 0,
-  syncEnabled: false,
-  lastSyncAt: ""
-};
-
 let playerStats = loadPlayerStats();
 let playerProfile = loadProfile();
-let playtimeInterval = null;
 
 function safeParse(raw) {
   try {
@@ -94,65 +85,10 @@ function loadPlayerStats() {
   return normalizePlayerStats(parsed);
 }
 
-function savePlayerStats() {
-  localStorage.setItem(PLAYER_STATS_STORAGE_KEY, JSON.stringify(playerStats));
-}
-
-function createCJAccount() {
-  return {
-    ...cjAccountDefaults
-  };
-}
-
-function loadCJAccount() {
-  return {
-    ...cjAccountDefaults
-  };
-}
-
-function saveCJAccount() {
-  return;
-}
-
-function getGlobalCJBalance() {
-  const sharedAccounts = [window.CJajlkAccount, window.CjajlkAccount];
-
-  for (const account of sharedAccounts) {
-    const totalCJ = account?.playerData?.stats?.totalCJ;
-    if (Number.isFinite(Number(totalCJ))) {
-      return Math.max(0, Number(totalCJ));
-    }
-  }
-
-  const raw = localStorage.getItem("cjPlayerData");
-  if (raw) {
-    try {
-      const playerData = JSON.parse(raw);
-      const totalCJ = playerData?.stats?.totalCJ;
-      if (Number.isFinite(Number(totalCJ))) {
-        return Math.max(0, Number(totalCJ));
-      }
-    } catch {
-      return 0;
-    }
-  }
-
-  return 0;
-}
-
 function reconcileStatsWithProfile() {
   playerStats.bestScore = Math.max(playerStats.bestScore, normalizeNumber(Number(localStorage.getItem("nv_highscore") || 0)));
+  playerStats.bestScoreHardcore = Math.max(playerStats.bestScoreHardcore, normalizeNumber(playerProfile.bestScoreHardcore));
   playerStats.hardcoreUnlocked = Boolean(playerStats.hardcoreUnlocked || playerProfile.hardcoreUnlocked);
-}
-
-function formatPlayTime(totalSeconds) {
-  const value = Math.max(0, Math.floor(totalSeconds));
-  const h = Math.floor(value / 3600);
-  const m = Math.floor((value % 3600) / 60);
-  const s = value % 60;
-  if (h > 0) return `${h}h ${m}m ${s}s`;
-  if (m > 0) return `${m}m ${s}s`;
-  return `${s}s`;
 }
 
 function formatDate(value) {
@@ -199,13 +135,11 @@ function renderCombatTab() {
 }
 
 function renderPrestigeTab() {
-  const scoreRecordHardcore = Math.max(playerStats.bestScoreHardcore, normalizeNumber(playerProfile.bestScoreHardcore));
   const haloActive = Boolean(playerProfile?.garageUnlocks?.haloCosmique);
 
   setText("prestige-hardcoreUnlocked", playerStats.hardcoreUnlocked ? "Oui" : "Non");
   setText("prestige-hardcoreCompleted", playerStats.hardcoreCompleted ? "Oui" : "Non");
   setText("prestige-firstHardcoreWinDate", formatDate(playerStats.firstHardcoreWinDate));
-  setText("prestige-scoreRecordHardcore", scoreRecordHardcore);
   setText("prestige-haloActive", haloActive ? "Halo actif" : "Inactif");
 }
 
@@ -224,11 +158,11 @@ function renderEquipementTab() {
 }
 
 function renderCJBlock() {
-  const globalBalance = getGlobalCJBalance();
-  const hasGlobalCJ = Boolean(window.CJajlkAccount || window.CjajlkAccount || localStorage.getItem("cjPlayerData"));
-
-  setText("cj-balance", `${globalBalance} CJ`);
-  setText("cj-status", hasGlobalCJ ? "connecté" : "isolé (préparation)");
+  const account=window.CJajlkAccount;
+  const total=account?.isIdentityReady?.() ? account.getTotal?.() : null;
+  const connected = Number.isFinite(total);
+  setText("cj-balance", connected ? `${total.toLocaleString("fr-FR")} CJ` : "—");
+  setText("cj-status", connected ? "Solde en lecture seule" : "Hub non connecté");
 }
 
 function renderAll() {
@@ -240,7 +174,6 @@ function renderAll() {
   renderCJBlock();
 }
 
-function setupNameEditor() { /* The shared nickname is edited in the Hub only. */ }
 
 function setupTabs() {
   const buttons = Array.from(document.querySelectorAll(".tab-btn"));
@@ -259,37 +192,23 @@ function setupNavigation() {
   const backBtn = document.getElementById("backToMenu");
   if (!backBtn) return;
   backBtn.addEventListener("click", () => {
-    savePlayerStats();
     window.location.href = "menu.html";
   });
 }
 
-function setupPlaytimeHook() {
-  if (playtimeInterval) {
-    clearInterval(playtimeInterval);
-  }
-
-  window.addEventListener("beforeunload", () => {
-    savePlayerStats();
-    saveCJAccount();
-  });
-}
-
-function initProfilePage() {
-  playerStats = normalizePlayerStats(playerStats);
-  playerProfile = loadProfile();
-
+function readAndRenderProfile(){
+  playerStats=loadPlayerStats();
+  playerProfile=loadProfile();
   reconcileStatsWithProfile();
-  savePlayerStats();
-
-  setupTabs();
-  setupNameEditor();
-  setupNavigation();
-  setupPlaytimeHook();
   renderAll();
+}
+function initProfilePage(){
+  setupTabs();
+  setupNavigation();
+  readAndRenderProfile();
 }
 
 document.addEventListener("DOMContentLoaded", initProfilePage);
 
-for(const event of ['cj-account-ready','cj-account-updated','focus','pageshow'])window.addEventListener(event,renderPlayerName);
-window.addEventListener('storage',event=>{if(event.key==='cjPlayerData'||event.key===null)renderPlayerName();});
+for(const event of ['cj-account-ready','cj-account-updated','focus','pageshow']) window.addEventListener(event,readAndRenderProfile);
+window.addEventListener('storage',event=>{if(event.key===null||['cjPlayerData',PROFILE_STORAGE_KEY,PLAYER_STATS_STORAGE_KEY,'nv_highscore'].includes(event.key)) readAndRenderProfile();});
