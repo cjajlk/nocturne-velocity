@@ -1,93 +1,20 @@
-# NOCTURNE VELOCITY
+# Nocturne Velocity
 
-Version : 0.3.2  
-Auteur : CJajlk  
-Studio : CJajlkGames  
-Statut : Développement actif  
+[▶ Jouer à Nocturne Velocity](https://cjajlk.github.io/nocturne-velocity/) · [CJAJLK Games](https://cjajlk.github.io/cjajlkGames-V2-test/v2/)
 
----
+Jeu de tir spatial de CJAJLK Games. Ce dépôt correspond au premier Nocturne Velocity, pas à Velocity II.
 
-## 🌌 Concept
+## Version jouable
 
-Nocturne Velocity est un arcade spatial à l’ambiance nocturne,  
-calme et tendue.
+- Modes **Normal** et **Hardcore**, avec déblocage conditionnel du Hardcore.
+- Garage pour les vaisseaux, les modules et les drones.
+- Les transitions de vague ne projettent plus le vaisseau vers le haut et la gestion du tactile tient compte d’un deuxième doigt.
+- Les réglages affichés correspondent à des fonctions branchées, notamment le volume général, les effets sonores et le plein écran. Le profil présente les données du joueur en lecture seule.
 
-Le joueur incarne un pilote évoluant à travers des mondes progressifs,  
-avec système de modules, drones, prestige et mode Hardcore.
+Le jeu reprend le pseudo CJAJLK Games et transmet le temps de partie active au Hub, dans **Mes aventures**. Les CJ universels ne sont pas une monnaie de garage. La progression du jeu est stockée dans le navigateur.
 
-L’expérience vise :
-- une immersion atmosphérique
-- une tension maîtrisée
-- une progression long terme
+## Développement
 
----
+Servez le dossier en HTTP, puis ouvrez le jeu depuis la racine. Le menu principal se trouve dans `menu.html`.
 
-## 🚀 Fonctionnalités actuelles
-
-- Gameplay arcade spatial
-- Mode Normal
-- Mode Hardcore (déblocage conditionnel)
-- Système de garage (vaisseaux, modules, drones)
-- Profil détaillé (Stats / Combat / Prestige / Équipement)
-- Options complètes (Audio / Graphismes / Gameplay / Interface)
-- Footer versionné global
-- Architecture extensible pour mondes + boss
-
----
-
-## 🧱 Structure du projet
-
-```text
-menu.html
-garage.html
-profil.html
-options (overlay)
-
-gameplay.js
-menu.js
-options.js
-footer.js
-garage.js
-profile.js
-
-style.css
-garage.css
-profile.css
-options.css
-footer.css
-shop.css
-
-assets/
-  vaisseau/
-  fond_menu/
-  ui/
-```
-
----
-
-## ▶ Lancement
-
-Ouvrir menu.html dans un navigateur moderne.
-
-Aucune dépendance serveur requise.
-
----
-
-## 📈 Roadmap (prévision)
-
-- Ajout de nouveaux mondes
-- Boss supplémentaires
-- Système data-driven pour contenu extensible
-- Optimisation mobile complète
-- Intégration CJ global (monnaie partagée écosystème)
-
----
-
-## 🔐 Licence
-
-© 2026 CJajlkGames  
-Tous droits réservés.
-
----
-
-Nocturne Velocity fait partie de l’univers CJajlkGames.
+© 2026 CJAJLK Games. Tous droits réservés.
